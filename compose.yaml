@@ -1,0 +1,20 @@
+# PostgreSQL untuk pengembangan. Jalankan: docker compose up -d
+# Port 5433 di laptop -> 5432 di container, supaya tidak bentrok dengan PostgreSQL yang terpasang langsung di Windows.
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: face_attendance
+      POSTGRES_USER: face_attendance
+      POSTGRES_PASSWORD: face_attendance_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql   # data tetap ada walau container dihapus
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U face_attendance -d face_attendance"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  pgdata:

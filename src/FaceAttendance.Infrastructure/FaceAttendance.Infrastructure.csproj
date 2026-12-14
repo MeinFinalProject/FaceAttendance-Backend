@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\FaceAttendance.Domain\FaceAttendance.Domain.csproj" />
+  </ItemGroup>
+
+  <!-- Infrastruktur: kode yang menghubungkan domain ke database, web, atau model wajah. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>

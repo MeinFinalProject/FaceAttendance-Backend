@@ -1,0 +1,9 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Inti sistem: entitas dan aturan murni. Sengaja tanpa referensi proyek dan tanpa paket,
+       jadi kode di sini tidak bisa menyentuh database, web, atau model wajah. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>

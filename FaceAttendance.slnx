@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FaceAttendance.Api/FaceAttendance.Api.csproj" />
+    <Project Path="src/FaceAttendance.Domain/FaceAttendance.Domain.csproj" />
+    <Project Path="src/FaceAttendance.Infrastructure/FaceAttendance.Infrastructure.csproj" />
+  </Folder>
+</Solution>

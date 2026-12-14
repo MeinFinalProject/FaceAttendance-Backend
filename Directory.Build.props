@@ -1,0 +1,12 @@
+<Project>
+  <!-- Aturan bersama untuk semua proyek di repo ini (dibaca otomatis oleh MSBuild). -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>                           <!-- string tidak boleh null, string? boleh -->
+    <ImplicitUsings>enable</ImplicitUsings>               <!-- using System, System.Linq, dst. otomatis -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>   <!-- warning = build gagal -->
+    <!-- Kecuali peringatan kerentanan paket dari NuGet (NU1901-NU1904): tetap tampil di setiap build,
+         tetapi tidak menggagalkannya, karena daftar kerentanan di server NuGet berubah setiap hari
+         walaupun kode kita tidak berubah. -->
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>
