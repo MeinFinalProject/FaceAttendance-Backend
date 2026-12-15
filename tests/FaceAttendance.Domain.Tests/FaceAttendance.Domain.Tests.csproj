@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit test untuk proyek Domain: aturan murni, tanpa database dan tanpa server. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>          <!-- xUnit v3: proyek tes adalah program yang bisa dijalankan sendiri -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />             <!-- [Fact], [Theory], Assert tanpa menulis using di setiap berkas -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FaceAttendance.Domain\FaceAttendance.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- xUnit v3 di atas Microsoft.Testing.Platform (mesin tes baru .NET; lihat "test" di global.json). -->
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+
+</Project>
