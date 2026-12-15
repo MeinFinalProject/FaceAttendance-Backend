@@ -1,24 +1,30 @@
 // Titik masuk backend = "composition root": satu-satunya tempat semua bagian dirakit.
-//   1. Services (dependency injection) yang dipakai endpoint
+//   1. Service (dependency injection) yang dipakai endpoint
 //   2. Migrasi database saat mulai
 //   3. Endpoint, dikelompokkan menurut SIAPA yang boleh memanggil (perangkat, admin, mahasiswa, dosen)
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using FaceAttendance.Api.Features.Admin;
+using FaceAttendance.Api.Features.Auth;
+using FaceAttendance.Api.Features.Devices;
 using FaceAttendance.Api.Features.Shared;
+using FaceAttendance.Domain;
 using FaceAttendance.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ---- 1. Services ----
+// ---- 1. Service ----
 builder.Services.AddOpenApi();                      // dokumen OpenAPI dari semua endpoint (tahap 01)
 builder.Services.AddProblemDetails();               // semua jawaban galat berbentuk RFC 9457 (application/problem+json)
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDb>();                    // /health juga memeriksa database bisa dihubungi
 
 // Pengaturan dari appsettings.json dibaca ke kelas bertipe, lalu diperiksa SAAT SERVER MULAI:
-// nilai yang salah membuat server menolak jalan, bukan gagal diam-diam
+// nilai yang salah membuat server menolak jalan
 builder.Services.AddOptions<CampusOptions>()
     .BindConfiguration(CampusOptions.Section)
     .ValidateDataAnnotations()
@@ -34,6 +40,46 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     // Properti bernilai null tidak ditulis sama sekali (Edge membaca "tidak ada" lebih aman daripada null).
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
 });
+
+// Login portal: cookie sesi. API menjawab 401/403, bukan mengalihkan ke halaman login (itu urusan frontend).
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "face_attendance_session";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax; // situs lain tidak bisa "menumpang" cookie lewat form POST
+        options.ExpireTimeSpan = TimeSpan.FromHours(12);
+        options.SlidingExpiration = true;
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(Roles.Student, policy => policy.RequireRole(Roles.Student))
+    .AddPolicy(Roles.Lecturer, policy => policy.RequireRole(Roles.Lecturer));
+
+// Batasi percobaan login: 20 per menit per alamat IP (menahan tebak-tebakan password).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthEndpoints.LoginLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(1)
+        }));
+});
+
+builder.Services.AddOptions<AdminOptions>().BindConfiguration(AdminOptions.Section); // kosong = admin mati
+builder.Services.AddSingleton<Campus>();            // zona waktu + semester berjalan
 
 var app = builder.Build();
 
@@ -51,6 +97,17 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();                 // GET /openapi/v1.json
     app.MapScalarApiReference();      // GET /scalar
 }
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 app.MapHealthChecks("/health");
+
+// Admin (skrip seed dan uji): butuh X-Admin-Key.
+var admin = app.MapGroup("/api/admin").AddEndpointFilter<AdminKeyFilter>().WithTags("Admin");
+admin.MapMasterData();
+admin.MapDeviceAdmin();
+
+// Portal: login dengan cookie.
+app.MapGroup("/api/auth").WithTags("Auth").MapAuth();
 
 app.Run();
