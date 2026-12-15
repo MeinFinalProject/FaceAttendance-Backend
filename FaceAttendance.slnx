@@ -4,4 +4,7 @@
     <Project Path="src/FaceAttendance.Domain/FaceAttendance.Domain.csproj" />
     <Project Path="src/FaceAttendance.Infrastructure/FaceAttendance.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FaceAttendance.Domain.Tests/FaceAttendance.Domain.Tests.csproj" />
+  </Folder>
 </Solution>
