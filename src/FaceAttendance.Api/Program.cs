@@ -125,7 +125,7 @@ var device = app.MapGroup("/api/device").AddEndpointFilter<DeviceAuthFilter>().W
 device.MapAttendanceIngest();     // POST /api/device/attendance-events
 device.MapGalleryDownload();      // GET  /api/device/gallery
 device.MapDeviceEnrollment();     // POST /api/device/enrollments
-app.MapDeviceChannel();           // GET  /api/device/channel (WebSocket; token diperiksa di dalamnya)
+device.MapDeviceChannel();        // GET  /api/device/channel (WebSocket)
 
 // Admin (skrip seed dan uji): butuh X-Admin-Key.
 var admin = app.MapGroup("/api/admin").AddEndpointFilter<AdminKeyFilter>().WithTags("Admin");

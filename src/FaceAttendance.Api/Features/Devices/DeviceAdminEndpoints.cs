@@ -36,7 +36,7 @@ public static class DeviceAdminEndpoints
             var device = new Device { Name = name, TokenHash = DeviceAuth.HashToken(token), RoomId = roomId, CreatedAt = DateTimeOffset.UtcNow };
             db.Devices.Add(device);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/admin/devices/{device.Id}", new { DeviceId = device.Id, Token = token });
+            return Results.Json(new { DeviceId = device.Id, Token = token }, statusCode: StatusCodes.Status201Created);
         });
 
         // Daftar perangkat beserta ruangnya dan laporan status terakhir (isi pesan status WebSocket).

@@ -72,8 +72,9 @@ public static class DeviceEnrollmentEndpoint
             };
             db.Enrollments.Add(enrollment);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/admin/enrollments/{enrollment.Id}",
-                new { EnrollmentId = enrollment.Id, enrollment.Status });
+            return Results.Json(
+                new { EnrollmentId = enrollment.Id, enrollment.Status },
+                statusCode: StatusCodes.Status201Created);
         });
     }
 }

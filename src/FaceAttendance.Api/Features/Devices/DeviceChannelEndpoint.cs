@@ -15,22 +15,17 @@ namespace FaceAttendance.Api.Features.Devices;
 // (bisa berjam-jam). Isinya satu loop: tunggu pesan dari Edge -> tanggapi -> tunggu lagi.
 public static class DeviceChannelEndpoint
 {
-    public static void MapDeviceChannel(this IEndpointRouteBuilder app)
+    // Dipasang di grup /api/device: token perangkat sudah diperiksa DeviceAuthFilter SEBELUM upgrade.
+    public static void MapDeviceChannel(this RouteGroupBuilder device)
     {
-        app.Map("/api/device/channel", async (HttpContext http, AppDb db, DeviceChannels channels, GalleryPublisher gallery) =>
+        device.Map("/channel", async (HttpContext http, AppDb db, DeviceChannels channels, GalleryPublisher gallery) =>
         {
             if (!http.WebSockets.IsWebSocketRequest)
             {
                 return ApiErrors.Error("websocket_required", StatusCodes.Status400BadRequest);
             }
-            var device = await DeviceAuth.AuthenticateAsync(http, db); // token diperiksa SEBELUM upgrade
-            if (device is null)
-            {
-                return ApiErrors.Error("unauthorized", StatusCodes.Status401Unauthorized);
-            }
-
             using var socket = await http.WebSockets.AcceptWebSocketAsync();
-            var connection = new DeviceChannels.Connection(device.Id, socket);
+            var connection = new DeviceChannels.Connection(DeviceAuth.Current(http).Id, socket);
             var key = channels.Add(connection);
             try
             {
