@@ -5,6 +5,7 @@
     <Project Path="src/FaceAttendance.Infrastructure/FaceAttendance.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/FaceAttendance.Api.Tests/FaceAttendance.Api.Tests.csproj" />
     <Project Path="tests/FaceAttendance.Domain.Tests/FaceAttendance.Domain.Tests.csproj" />
   </Folder>
 </Solution>
