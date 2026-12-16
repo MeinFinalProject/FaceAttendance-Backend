@@ -9,9 +9,12 @@ using FaceAttendance.Api.Features.Admin;
 using FaceAttendance.Api.Features.Attendance;
 using FaceAttendance.Api.Features.Auth;
 using FaceAttendance.Api.Features.Devices;
+using FaceAttendance.Api.Features.Enrollments;
+using FaceAttendance.Api.Features.Gallery;
 using FaceAttendance.Api.Features.Sessions;
 using FaceAttendance.Api.Features.Shared;
 using FaceAttendance.Domain;
+using FaceAttendance.Infrastructure.Face;
 using FaceAttendance.Infrastructure.Persistence;
 using FaceAttendance.Infrastructure.Realtime;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -82,8 +85,15 @@ builder.Services.AddSignalR().AddJsonProtocol(options =>
     options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
 
 builder.Services.AddOptions<AdminOptions>().BindConfiguration(AdminOptions.Section); // kosong = admin mati
+builder.Services.AddOptions<FaceOptions>()
+    .BindConfiguration(FaceOptions.Section)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 builder.Services.AddSingleton<Campus>();            // zona waktu + semester berjalan
+builder.Services.AddSingleton<DeviceChannels>();    // satu daftar kanal Edge untuk seluruh aplikasi
 builder.Services.AddSingleton<PortalNotifier>();
+builder.Services.AddHybridCache();                  // cache galeri: memori proses ini (lihat GalleryPublisher)
+builder.Services.AddScoped<GalleryPublisher>();     // satu per request (memakai AppDb yang juga per request)
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<AttendanceService>();
 builder.Services.AddHostedService<SessionGenerator>();
@@ -104,6 +114,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();                 // GET /openapi/v1.json
     app.MapScalarApiReference();      // GET /scalar
 }
+app.UseWebSockets();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
@@ -112,15 +123,23 @@ app.MapHealthChecks("/health");
 // Edge: semua butuh token perangkat (DeviceAuthFilter).
 var device = app.MapGroup("/api/device").AddEndpointFilter<DeviceAuthFilter>().WithTags("Edge");
 device.MapAttendanceIngest();     // POST /api/device/attendance-events
+device.MapGalleryDownload();      // GET  /api/device/gallery
+device.MapDeviceEnrollment();     // POST /api/device/enrollments
+app.MapDeviceChannel();           // GET  /api/device/channel (WebSocket; token diperiksa di dalamnya)
 
 // Admin (skrip seed dan uji): butuh X-Admin-Key.
 var admin = app.MapGroup("/api/admin").AddEndpointFilter<AdminKeyFilter>().WithTags("Admin");
 admin.MapMasterData();
 admin.MapDeviceAdmin();
+admin.MapEnrollmentAdmin();
 admin.MapAttendanceAdmin();
 
 // Portal: login dengan cookie.
 app.MapGroup("/api/auth").WithTags("Auth").MapAuth();
 app.MapHub<PortalHub>("/hubs/portal");
+
+// Dosen wali = dosen; setiap endpoint memeriksa sendiri bahwa mahasiswanya memang mahasiswa walinya.
+var advisor = app.MapGroup("/api/advisor").RequireAuthorization(Roles.Lecturer).WithTags("Dosen wali");
+advisor.MapAdvisorEnrollments();
 
 app.Run();
