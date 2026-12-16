@@ -8,6 +8,11 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- SignalR, WebSocket, dan IWebHostEnvironment adalah bagian dari ASP.NET Core. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <!-- Infrastruktur: kode yang menghubungkan domain ke database, web, atau model wajah. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

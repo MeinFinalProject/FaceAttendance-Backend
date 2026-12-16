@@ -6,11 +6,14 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using FaceAttendance.Api.Features.Admin;
+using FaceAttendance.Api.Features.Attendance;
 using FaceAttendance.Api.Features.Auth;
 using FaceAttendance.Api.Features.Devices;
+using FaceAttendance.Api.Features.Sessions;
 using FaceAttendance.Api.Features.Shared;
 using FaceAttendance.Domain;
 using FaceAttendance.Infrastructure.Persistence;
+using FaceAttendance.Infrastructure.Realtime;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -24,7 +27,7 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDb>();                    // /health juga memeriksa database bisa dihubungi
 
 // Pengaturan dari appsettings.json dibaca ke kelas bertipe, lalu diperiksa SAAT SERVER MULAI:
-// nilai yang salah membuat server menolak jalan
+// nilai yang salah membuat server menolak jalan, bukan gagal diam-diam di tengah kuliah.
 builder.Services.AddOptions<CampusOptions>()
     .BindConfiguration(CampusOptions.Section)
     .ValidateDataAnnotations()
@@ -71,15 +74,19 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(AuthEndpoints.LoginLimit, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 20,
-            Window = TimeSpan.FromMinutes(1)
-        }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
 });
+
+// SignalR untuk notifikasi langsung ke portal; isi pesannya juga snake_case.
+builder.Services.AddSignalR().AddJsonProtocol(options =>
+    options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower);
 
 builder.Services.AddOptions<AdminOptions>().BindConfiguration(AdminOptions.Section); // kosong = admin mati
 builder.Services.AddSingleton<Campus>();            // zona waktu + semester berjalan
+builder.Services.AddSingleton<PortalNotifier>();
+builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<AttendanceService>();
+builder.Services.AddHostedService<SessionGenerator>();
 
 var app = builder.Build();
 
@@ -102,12 +109,18 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapHealthChecks("/health");
 
+// Edge: semua butuh token perangkat (DeviceAuthFilter).
+var device = app.MapGroup("/api/device").AddEndpointFilter<DeviceAuthFilter>().WithTags("Edge");
+device.MapAttendanceIngest();     // POST /api/device/attendance-events
+
 // Admin (skrip seed dan uji): butuh X-Admin-Key.
 var admin = app.MapGroup("/api/admin").AddEndpointFilter<AdminKeyFilter>().WithTags("Admin");
 admin.MapMasterData();
 admin.MapDeviceAdmin();
+admin.MapAttendanceAdmin();
 
 // Portal: login dengan cookie.
 app.MapGroup("/api/auth").WithTags("Auth").MapAuth();
+app.MapHub<PortalHub>("/hubs/portal");
 
 app.Run();
