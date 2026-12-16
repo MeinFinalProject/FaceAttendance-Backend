@@ -21,6 +21,9 @@ public sealed record SetKrs(string? Username, List<int>? ClassIds);
 
 // Data induk: pengguna, ruang, kelas, jadwal. Diisi lewat skrip seed (scripts/seed-dev.ps1), bukan
 // lewat portal; portal hanya membaca dan memakainya.
+//
+// Jalur setiap endpoint ditulis SEKALI: awalan /api/admin di MapGroup (Program.cs), sisanya di MapPost/MapGet.
+// Jawaban "dibuat" = 201 + JSON tanpa header Location, karena tidak ada GET per item yang bisa ditunjuk.
 public static class MasterDataEndpoints
 {
     public static void MapMasterData(this RouteGroupBuilder admin)
@@ -52,7 +55,7 @@ public static class MasterDataEndpoints
             user.PasswordHash = AuthEndpoints.HashPassword(user, body.Password!);
             db.Users.Add(user);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/admin/users/{username}", new { user.Id, user.Username, user.Name, user.Role });
+            return Results.Json(new { user.Id, user.Username, user.Name, user.Role }, statusCode: StatusCodes.Status201Created);
         });
 
         admin.MapGet("/users", async (string? role, AppDb db) =>
@@ -90,7 +93,7 @@ public static class MasterDataEndpoints
             var room = new Room { Code = code, Name = body.Name?.Trim() ?? code };
             db.Rooms.Add(room);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/admin/rooms/{code}", new { room.Id, room.Code, room.Name });
+            return Results.Json(new { room.Id, room.Code, room.Name }, statusCode: StatusCodes.Status201Created);
         });
 
         admin.MapPost("/classes", async (CreateClass body, AppDb db) =>
@@ -112,7 +115,7 @@ public static class MasterDataEndpoints
             };
             db.Classes.Add(item);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/admin/classes/{item.Id}", new { item.Id, item.CourseCode, item.Group });
+            return Results.Json(new { item.Id, item.CourseCode, item.Group }, statusCode: StatusCodes.Status201Created);
         });
 
         admin.MapGet("/classes", async (AppDb db) =>
@@ -141,7 +144,7 @@ public static class MasterDataEndpoints
             };
             db.Schedules.Add(schedule);
             await db.SaveChangesAsync();
-            return Results.Created($"/api/admin/schedules/{schedule.Id}", new { schedule.Id });
+            return Results.Json(new { schedule.Id }, statusCode: StatusCodes.Status201Created);
         });
 
         // Untuk seed dan uji: tetapkan KRS semester berjalan seorang mahasiswa langsung "approved".
