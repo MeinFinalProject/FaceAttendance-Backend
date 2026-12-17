@@ -14,7 +14,7 @@ public sealed class AdminOptions
 }
 
 // Penjaga /api/admin: header X-Admin-Key harus sama dengan AdminOptions.ApiKey. Admin hanya
-// dipakai untuk data induk dan skrip (seed, uji); dosen dan mahasiswa memakai login portal.
+// dipakai untuk data induk dan tes integrasi; dosen dan mahasiswa memakai login portal.
 public sealed class AdminKeyFilter : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)

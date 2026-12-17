@@ -19,8 +19,8 @@ public sealed record CreateSchedule(int ClassId, int Day, string? Start, string?
 
 public sealed record SetKrs(string? Username, List<int>? ClassIds);
 
-// Data induk: pengguna, ruang, kelas, jadwal. Diisi lewat skrip seed (scripts/seed-dev.ps1), bukan
-// lewat portal; portal hanya membaca dan memakainya.
+// Data induk: pengguna, ruang, kelas, jadwal. Diisi lewat endpoint admin ini, bukan lewat portal;
+// portal hanya membaca dan memakainya.
 //
 // Jalur setiap endpoint ditulis SEKALI: awalan /api/admin di MapGroup (Program.cs), sisanya di MapPost/MapGet.
 // Jawaban "dibuat" = 201 + JSON tanpa header Location, karena tidak ada GET per item yang bisa ditunjuk.
@@ -147,7 +147,7 @@ public static class MasterDataEndpoints
             return Results.Json(new { schedule.Id }, statusCode: StatusCodes.Status201Created);
         });
 
-        // Untuk seed dan uji: tetapkan KRS semester berjalan seorang mahasiswa langsung "approved".
+        // Untuk pengisian data dan uji: tetapkan KRS semester berjalan seorang mahasiswa langsung "approved".
         admin.MapPost("/krs", async (SetKrs body, AppDb db, Campus campus) =>
         {
             var student = await db.Users.SingleOrDefaultAsync(u => u.Username == body.Username && u.Role == Roles.Student);

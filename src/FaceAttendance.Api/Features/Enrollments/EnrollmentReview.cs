@@ -79,7 +79,7 @@ public static class EnrollmentReview
         });
     }
 
-    // Dipasang di grup /api/admin: untuk skrip uji (menyetujui tanpa login dosen wali).
+    // Dipasang di grup /api/admin: untuk uji (menyetujui tanpa login dosen wali).
     public static void MapEnrollmentAdmin(this RouteGroupBuilder admin)
     {
         admin.MapGet("/enrollments", async (string? status, AppDb db) =>
