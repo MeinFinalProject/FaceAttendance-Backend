@@ -127,7 +127,7 @@ device.MapGalleryDownload();      // GET  /api/device/gallery
 device.MapDeviceEnrollment();     // POST /api/device/enrollments
 device.MapDeviceChannel();        // GET  /api/device/channel (WebSocket)
 
-// Admin (skrip seed dan uji): butuh X-Admin-Key.
+// Admin (pengisian data induk dan tes integrasi): butuh X-Admin-Key.
 var admin = app.MapGroup("/api/admin").AddEndpointFilter<AdminKeyFilter>().WithTags("Admin");
 admin.MapMasterData();
 admin.MapDeviceAdmin();

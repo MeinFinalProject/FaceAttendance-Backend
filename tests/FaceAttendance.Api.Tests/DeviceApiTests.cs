@@ -6,8 +6,8 @@ using System.Text.Json;
 namespace FaceAttendance.Api.Tests;
 
 // Kontrak Edge diuji dari luar: permintaan HTTP sungguhan, server sungguhan, database sungguhan.
-// Bedanya dengan smoke.ps1: tes ini jalan dengan satu perintah (dotnet test), tanpa server yang
-// harus dinyalakan dulu, dan setiap kegagalan menunjuk ke satu nama tes.
+// Tes ini jalan dengan satu perintah (dotnet test), tanpa server yang harus dinyalakan dulu,
+// dan setiap kegagalan menunjuk ke satu nama tes.
 [Collection(ApiCollection.Name)]
 public class DeviceApiTests(ApiFixture api)
 {
