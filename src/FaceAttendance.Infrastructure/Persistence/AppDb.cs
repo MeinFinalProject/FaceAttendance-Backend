@@ -54,6 +54,11 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         model.Entity<AttendanceRecord>().Property(a => a.Version).IsRowVersion();
 
         model.Entity<Enrollment>().HasIndex(e => new { e.StudentId, e.Status });
+        // Paling banyak satu pengajuan yang menunggu dan satu yang disetujui per mahasiswa, walau dua permintaan
+        // datang bersamaan. Status lain (superseded, rejected) tidak terkena filter, jadi boleh berapa pun.
+        model.Entity<Enrollment>().HasIndex(e => new { e.StudentId, e.Status }, "IX_Enrollments_OneActivePerStudent")
+            .IsUnique()
+            .HasFilter($"\"Status\" IN ('{EnrollmentStatus.Submitted}', '{EnrollmentStatus.Approved}')");
         model.Entity<EnrollmentPose>().HasIndex(p => new { p.EnrollmentId, p.Pose }).IsUnique();
 
         model.Entity<GalleryState>().Property(g => g.Id).ValueGeneratedNever(); // Id selalu 1, bukan auto
