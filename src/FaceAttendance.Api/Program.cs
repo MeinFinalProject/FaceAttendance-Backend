@@ -92,7 +92,8 @@ builder.Services.AddOptions<FaceOptions>()
 builder.Services.AddSingleton<Campus>();            // zona waktu + semester berjalan
 builder.Services.AddSingleton<DeviceChannels>();    // satu daftar kanal Edge untuk seluruh aplikasi
 builder.Services.AddSingleton<PortalNotifier>();
-builder.Services.AddHybridCache();                  // cache galeri: memori proses ini (lihat GalleryPublisher)
+builder.Services.AddHybridCache(options =>          // cache galeri: memori proses ini (lihat GalleryPublisher)
+    options.MaximumPayloadBytes = GalleryPublisher.MaxCachedBytes);
 builder.Services.AddScoped<GalleryPublisher>();     // satu per request (memakai AppDb yang juga per request)
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<AttendanceService>();
