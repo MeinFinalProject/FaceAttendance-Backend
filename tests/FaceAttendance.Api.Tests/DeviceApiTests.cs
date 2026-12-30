@@ -1,7 +1,12 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using FaceAttendance.Domain;
+using FaceAttendance.Infrastructure.Face;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace FaceAttendance.Api.Tests;
 
@@ -78,11 +83,75 @@ public class DeviceApiTests(ApiFixture api)
         Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
     }
 
-    // Ruang + perangkat baru lewat endpoint admin; hasilnya klien yang membawa token perangkat itu.
-    private async Task<HttpClient> DeviceClientAsync()
+    [Fact]
+    public async Task Enrollment_SubmittedAgain_SupersedesPendingOne()
+    {
+        var device = await DeviceClientAsync();
+        var nrp = await StudentAsync();
+
+        (await device.PostAsJsonAsync("/api/device/enrollments", Enrollment(nrp), Ct)).EnsureSuccessStatusCode();
+        (await device.PostAsJsonAsync("/api/device/enrollments", Enrollment(nrp), Ct)).EnsureSuccessStatusCode();
+
+        // Terbaru dulu: yang kedua menunggu dosen wali, yang pertama digantikan tetapi tidak dihapus.
+        Assert.Equal(["submitted", "superseded"], await EnrollmentStatusesAsync(nrp));
+    }
+
+    [Fact]
+    public async Task Enrollment_SavingFails_KeepsPendingOne()
+    {
+        var device = await DeviceClientAsync();
+        var nrp = await StudentAsync();
+        (await device.PostAsJsonAsync("/api/device/enrollments", Enrollment(nrp), Ct)).EnsureSuccessStatusCode();
+
+        await using var failing = api.FailingOnInsertOf<Enrollment>();
+        var failingDevice = failing.CreateClient();
+        failingDevice.DefaultRequestHeaders.Authorization = device.DefaultRequestHeaders.Authorization;
+        var response = await failingDevice.PostAsJsonAsync("/api/device/enrollments", Enrollment(nrp), Ct);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(["submitted"], await EnrollmentStatusesAsync(nrp));
+    }
+
+    private HttpClient AdminClient()
     {
         var admin = api.Factory.CreateClient();
         admin.DefaultRequestHeaders.Add("X-Admin-Key", ApiFixture.AdminKey);
+        return admin;
+    }
+
+    // Mahasiswa baru dengan NRP acak; hasilnya NRP itu.
+    private async Task<string> StudentAsync()
+    {
+        var nrp = Random.Shared.NextInt64(1_000_000_000, 9_999_999_999).ToString(CultureInfo.InvariantCulture);
+        var user = new { username = nrp, name = "Mahasiswa uji", role = Roles.Student, password = "kata-sandi-uji" };
+        (await AdminClient().PostAsJsonAsync("/api/admin/users", user, Ct)).EnsureSuccessStatusCode();
+        return nrp;
+    }
+
+    // Isi unggahan Edge yang sah: lima pose dengan embedding kosong berukuran benar.
+    private object Enrollment(string nrp) => new
+    {
+        nrp,
+        model_sha256 = api.Factory.Services.GetRequiredService<IOptions<FaceOptions>>().Value.ModelSha256,
+        poses = GalleryRules.Poses.Select(pose => new
+        {
+            pose,
+            embedding = Convert.ToBase64String(new byte[GalleryRules.EmbeddingBytes]),
+        }),
+    };
+
+    private async Task<string?[]> EnrollmentStatusesAsync(string nrp)
+    {
+        var all = await AdminClient().GetFromJsonAsync<JsonElement>("/api/admin/enrollments", Ct);
+        return [.. all.EnumerateArray()
+            .Where(e => e.GetProperty("nrp").GetString() == nrp)
+            .Select(e => e.GetProperty("status").GetString())];
+    }
+
+    // Ruang + perangkat baru lewat endpoint admin; hasilnya klien yang membawa token perangkat itu.
+    private async Task<HttpClient> DeviceClientAsync()
+    {
+        var admin = AdminClient();
         var room = "T" + Guid.NewGuid().ToString("N")[..8];
         (await admin.PostAsJsonAsync("/api/admin/rooms", new { code = room, name = "Ruang uji" }, Ct)).EnsureSuccessStatusCode();
         var created = await admin.PostAsJsonAsync("/api/admin/devices", new { name = "Edge uji", room_code = room }, Ct);

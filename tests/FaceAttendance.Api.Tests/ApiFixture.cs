@@ -1,5 +1,10 @@
+using FaceAttendance.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
 namespace FaceAttendance.Api.Tests;
@@ -26,6 +31,24 @@ public sealed class ApiFixture : IAsyncLifetime
             web.UseSetting("ConnectionStrings:Db", _database.GetConnectionString());
             web.UseSetting("Admin:ApiKey", AdminKey);
         });
+    }
+
+    // Backend kedua di database yang sama, tetapi setiap SaveChanges yang menambah baris TEntity gagal.
+    // Dipakai untuk membuktikan bahwa pekerjaan yang gagal di tengah tidak meninggalkan perubahan setengah jadi.
+    public WebApplicationFactory<Program> FailingOnInsertOf<TEntity>() where TEntity : class =>
+        Factory.WithWebHostBuilder(web => web.ConfigureTestServices(services =>
+            services.ConfigureDbContext<AppDb>(options => options.AddInterceptors(new InsertFailure<TEntity>()))));
+
+    private sealed class InsertFailure<TEntity> : SaveChangesInterceptor where TEntity : class
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var inserting = eventData.Context!.ChangeTracker.Entries<TEntity>().Any(e => e.State == EntityState.Added);
+            return inserting
+                ? throw new InvalidOperationException("Kegagalan buatan dari tes")
+                : base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     public async ValueTask DisposeAsync()

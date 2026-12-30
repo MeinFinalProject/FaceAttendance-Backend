@@ -54,7 +54,10 @@ public static class DeviceEnrollmentEndpoint
                 return ApiErrors.Error("model_mismatch", StatusCodes.Status422UnprocessableEntity);
             }
 
-            // Pengajuan lama mahasiswa ini yang belum diputuskan diganti oleh yang baru.
+            // Pengajuan lama mahasiswa ini yang belum diputuskan diganti oleh yang baru. Keduanya satu transaksi:
+            // ExecuteUpdateAsync langsung menulis ke database, jadi tanpa transaksi, kegagalan saat menyimpan yang
+            // baru akan meninggalkan mahasiswa tanpa pengajuan yang menunggu.
+            await using var transaction = await db.Database.BeginTransactionAsync();
             await db.Enrollments.Where(e => e.StudentId == studentId && e.Status == EnrollmentStatus.Submitted)
                 .ExecuteUpdateAsync(s => s.SetProperty(e => e.Status, EnrollmentStatus.Superseded));
 
@@ -72,6 +75,7 @@ public static class DeviceEnrollmentEndpoint
             };
             db.Enrollments.Add(enrollment);
             await db.SaveChangesAsync();
+            await transaction.CommitAsync();
             return Results.Json(
                 new { EnrollmentId = enrollment.Id, enrollment.Status },
                 statusCode: StatusCodes.Status201Created);
