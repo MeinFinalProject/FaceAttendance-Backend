@@ -259,6 +259,10 @@ namespace FaceAttendance.Infrastructure.Migrations
 
                     b.HasIndex("StudentId", "Status");
 
+                    b.HasIndex(new[] { "StudentId", "Status" }, "IX_Enrollments_OneActivePerStudent")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('submitted', 'approved')");
+
                     b.ToTable("Enrollments");
                 });
 

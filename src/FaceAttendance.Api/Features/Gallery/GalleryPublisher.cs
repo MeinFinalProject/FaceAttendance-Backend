@@ -17,6 +17,8 @@ public sealed class GalleryPublisher(AppDb db, DeviceChannels channels, HybridCa
     // 32 MB cukup untuk sekitar 2.200 mahasiswa.
     public const long MaxCachedBytes = 32 * 1024 * 1024;
 
+    private const long PublishLock = 1; // nomor kunci penerbitan galeri; bebas, asal tidak dipakai kunci lain
+
     // Entri lama (versi yang sudah lewat) tidak pernah diminta lagi; setelah selang ini cache membuangnya.
     private static readonly HybridCacheEntryOptions CacheEntry = new()
     {
@@ -48,8 +50,13 @@ public sealed class GalleryPublisher(AppDb db, DeviceChannels channels, HybridCa
         (await db.GalleryStates.AsNoTracking().SingleOrDefaultAsync(g => g.Id == 1, ct))?.Version ?? GalleryRules.EmptyVersion;
 
     // Dipanggil setelah pendaftaran disetujui: catat versi baru, lalu kabari semua Edge yang tersambung.
+    // Dua persetujuan bersamaan harus bergantian di sini. Tanpa kunci, versi yang dihitung lebih dulu bisa
+    // tersimpan belakangan, lalu server terus menganggap galeri terbaru di Edge sudah basi.
+    // pg_advisory_xact_lock = kunci di PostgreSQL atas sebuah angka; dilepas otomatis saat transaksi selesai.
     public async Task<string> PublishAsync()
     {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({PublishLock})");
         var version = GalleryRules.ComputeVersion(await EntriesAsync());
         var state = await db.GalleryStates.SingleOrDefaultAsync(g => g.Id == 1);
         if (state is null)
@@ -62,6 +69,7 @@ public sealed class GalleryPublisher(AppDb db, DeviceChannels channels, HybridCa
             state.PublishedAt = DateTimeOffset.UtcNow;
         }
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         await channels.BroadcastReconcileAsync();
         return version;
     }

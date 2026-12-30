@@ -5,6 +5,7 @@ using FaceAttendance.Infrastructure.Face;
 using FaceAttendance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace FaceAttendance.Api.Features.Enrollments;
 
@@ -74,7 +75,16 @@ public static class DeviceEnrollmentEndpoint
                 Poses = parsed,
             };
             db.Enrollments.Add(enrollment);
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // Pengajuan lain untuk mahasiswa ini tersimpan pada saat yang sama. Tidak ada yang berubah di sini.
+                http.Response.Headers.RetryAfter = "1";
+                return ApiErrors.Error("retry", StatusCodes.Status503ServiceUnavailable);
+            }
             await transaction.CommitAsync();
             return Results.Json(
                 new { EnrollmentId = enrollment.Id, enrollment.Status },
