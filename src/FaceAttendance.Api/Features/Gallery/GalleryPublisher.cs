@@ -12,6 +12,11 @@ namespace FaceAttendance.Api.Features.Gallery;
 // galeri SELALU dibangun dari pendaftaran, jadi tidak mungkin keduanya berbeda isi.
 public sealed class GalleryPublisher(AppDb db, DeviceChannels channels, HybridCache cache, IOptions<FaceOptions> face)
 {
+    // Ukuran galeri terbesar yang diterima cache. Batas bawaan HybridCache 1 MB sudah terlewati pada sekitar
+    // 70 mahasiswa (lima pose, kira-kira 3 KB per pose), lalu setiap pembangunan galeri mencatat error di log.
+    // 32 MB cukup untuk sekitar 2.200 mahasiswa.
+    public const long MaxCachedBytes = 32 * 1024 * 1024;
+
     // Entri lama (versi yang sudah lewat) tidak pernah diminta lagi; setelah selang ini cache membuangnya.
     private static readonly HybridCacheEntryOptions CacheEntry = new()
     {
