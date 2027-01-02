@@ -16,6 +16,6 @@ public sealed class FaceOptions
     [Required, RegularExpression("^[0-9a-f]{64}$", ErrorMessage = "Face:ModelSha256 harus 64 huruf heksadesimal kecil")]
     public string ModelSha256 { get; set; } = "";
 
-    // Tidak ditulis di appsettings.json: bawaan true. Untuk memaksa CPU: Face__UseGpu=false (variabel lingkungan).
+    // bawaan true. Untuk memaksa CPU: Face__UseGpu=false (variabel lingkungan) / appsettings.json.
     public bool UseGpu { get; set; } = true;
 }
