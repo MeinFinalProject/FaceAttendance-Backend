@@ -120,13 +120,18 @@ public sealed class AttendanceService(AppDb db,
         var opens = AttendanceRules.OpensAt(session);
         // Satu transaksi: ExecuteDeleteAsync langsung menghapus di database, jadi bila hitung ulangnya gagal,
         // keputusan lama harus kembali, bukan hilang.
-        await using var transaction = await db.Database.BeginTransactionAsync();
+        await using var transaction = db.Database.CurrentTransaction is null ?
+                                                                            await db.Database.BeginTransactionAsync()
+                                                                            : null;
         await db.AttendanceRecords.Where(a => a.SessionId == sessionId && !a.IsManual).ExecuteDeleteAsync();
         var events = await db.AttendanceEvents
             .Where(e => e.SessionId == sessionId ||
                         (e.RoomId == session.RoomId && e.OccurredAt >= opens && e.OccurredAt <= session.EndsAt))
             .ToListAsync();
         await ApplyAsync(events, notify: false);
-        await transaction.CommitAsync();
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync();
+        }
     }
 }
