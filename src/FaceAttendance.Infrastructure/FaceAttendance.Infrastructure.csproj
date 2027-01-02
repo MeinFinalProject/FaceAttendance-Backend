@@ -1,21 +1,33 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <ItemGroup>
-    <ProjectReference Include="..\FaceAttendance.Domain\FaceAttendance.Domain.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.2" />
-  </ItemGroup>
+  <!-- Penghubung ke dunia luar: database, kanal real-time, dan model wajah. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
 
   <ItemGroup>
     <!-- SignalR, WebSocket, dan IWebHostEnvironment adalah bagian dari ASP.NET Core. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <!-- Infrastruktur: kode yang menghubungkan domain ke database, web, atau model wajah. -->
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FaceAttendance.Domain\FaceAttendance.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- EF Core + penyedia PostgreSQL. Versi dikunci ke jalur 10.x supaya cocok dengan .NET 10. -->
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.2" />
+    <!-- ONNX Runtime untuk SCRFD dan ArcFace (pendaftaran wajah lewat web). Paketnya dipilih menurut sistem
+         operasi tempat proyek DIBANGUN: di Windows paket DirectML (GPU apa pun yang mendukung DirectX 12,
+         sudah termasuk CPU), di tempat lain (container Linux, tahap 21) paket CPU. Versi keduanya sama,
+         jadi hasil hitungannya sama. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.22.0" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.22.0" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+    <!-- Membaca JPEG dari browser dan menulis PNG crop wajah. -->
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+    <!-- Pustaka native Skia untuk Linux: paket SkiaSharp hanya membawa versi Windows dan macOS,
+         padahal container Docker (tahap 21) berjalan di Linux. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
+  </ItemGroup>
 
 </Project>
