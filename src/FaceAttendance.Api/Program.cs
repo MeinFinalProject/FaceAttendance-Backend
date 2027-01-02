@@ -1,5 +1,5 @@
 // Titik masuk backend = "composition root": satu-satunya tempat semua bagian dirakit.
-//   1. Service (dependency injection) yang dipakai endpoint
+//   1. Service (dependency injection): database, JSON, login, SignalR, service fitur
 //   2. Migrasi database saat mulai
 //   3. Endpoint, dikelompokkan menurut SIAPA yang boleh memanggil (perangkat, admin, mahasiswa, dosen)
 using System.Text.Json;
@@ -8,9 +8,11 @@ using System.Threading.RateLimiting;
 using FaceAttendance.Api.Features.Admin;
 using FaceAttendance.Api.Features.Attendance;
 using FaceAttendance.Api.Features.Auth;
+using FaceAttendance.Api.Features.Dashboard;
 using FaceAttendance.Api.Features.Devices;
 using FaceAttendance.Api.Features.Enrollments;
 using FaceAttendance.Api.Features.Gallery;
+using FaceAttendance.Api.Features.Krs;
 using FaceAttendance.Api.Features.Sessions;
 using FaceAttendance.Api.Features.Shared;
 using FaceAttendance.Domain;
@@ -137,10 +139,23 @@ admin.MapAttendanceAdmin();
 
 // Portal: login dengan cookie.
 app.MapGroup("/api/auth").WithTags("Auth").MapAuth();
+app.MapGroup("/api/rooms").RequireAuthorization().WithTags("Ruang").MapRooms();
 app.MapHub<PortalHub>("/hubs/portal");
+
+var student = app.MapGroup("/api/student").RequireAuthorization(Roles.Student).WithTags("Mahasiswa");
+student.MapStudentDashboard();
+student.MapStudentAttendance();
+student.MapStudentKrs();
+
+var lecturer = app.MapGroup("/api/lecturer").RequireAuthorization(Roles.Lecturer).WithTags("Dosen");
+lecturer.MapLecturerDashboard();
+lecturer.MapLecturerSessions();
+lecturer.MapLecturerAttendance();
 
 // Dosen wali = dosen; setiap endpoint memeriksa sendiri bahwa mahasiswanya memang mahasiswa walinya.
 var advisor = app.MapGroup("/api/advisor").RequireAuthorization(Roles.Lecturer).WithTags("Dosen wali");
+advisor.MapAdvisorStudents();
+advisor.MapAdvisorKrs();
 advisor.MapAdvisorEnrollments();
 
 app.Run();
