@@ -1,5 +1,5 @@
 // Titik masuk backend = "composition root": satu-satunya tempat semua bagian dirakit.
-//   1. Service (dependency injection): database, JSON, login, SignalR, service fitur
+//   1. Service (dependency injection): database, JSON, login, SignalR, model wajah, service fitur
 //   2. Migrasi database saat mulai
 //   3. Endpoint, dikelompokkan menurut SIAPA yang boleh memanggil (perangkat, admin, mahasiswa, dosen)
 using System.Text.Json;
@@ -93,6 +93,7 @@ builder.Services.AddOptions<FaceOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton<Campus>();            // zona waktu + semester berjalan
 builder.Services.AddSingleton<DeviceChannels>();    // satu daftar kanal Edge untuk seluruh aplikasi
+builder.Services.AddSingleton<FaceExtractor>();     // model ONNX dimuat sekali, dipakai bersama
 builder.Services.AddSingleton<PortalNotifier>();
 builder.Services.AddHybridCache(options =>          // cache galeri: memori proses ini (lihat GalleryPublisher)
     options.MaximumPayloadBytes = GalleryPublisher.MaxCachedBytes);
@@ -108,6 +109,7 @@ using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<AppDb>().Database.MigrateAsync();
 }
+_ = app.Services.GetRequiredService<FaceExtractor>(); // muat model sekarang, bukan saat wizard pertama dipakai
 
 // ---- 3. Pipeline dan endpoint ----
 app.UseExceptionHandler();   // galat tak terduga -> 500 problem+json, tanpa membocorkan isi stack trace
@@ -146,6 +148,7 @@ var student = app.MapGroup("/api/student").RequireAuthorization(Roles.Student).W
 student.MapStudentDashboard();
 student.MapStudentAttendance();
 student.MapStudentKrs();
+student.MapFaceWizard();
 
 var lecturer = app.MapGroup("/api/lecturer").RequireAuthorization(Roles.Lecturer).WithTags("Dosen");
 lecturer.MapLecturerDashboard();
